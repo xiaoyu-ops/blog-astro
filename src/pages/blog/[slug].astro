@@ -16,6 +16,13 @@ if (!post) {
   return new Response("Not found", { status: 404 });
 }
 
+const categoryPosts = posts
+  .filter((p) => p.data.category === post.data.category)
+  .sort((a, b) => new Date(b.data.date).getTime() - new Date(a.data.date).getTime());
+const currentIndex = categoryPosts.findIndex((p) => p.id === post.id);
+const newerPost = currentIndex > 0 ? categoryPosts[currentIndex - 1] : null;
+const olderPost = currentIndex >= 0 && currentIndex < categoryPosts.length - 1 ? categoryPosts[currentIndex + 1] : null;
+
 const { Content, headings } = await render(post);
 const sections = headings.filter((heading) => heading.depth === 2);
 ---
@@ -62,6 +69,50 @@ const sections = headings.filter((heading) => heading.depth === 2);
     ">
       <Content />
     </article>
+    <nav aria-label="文章导航 / Post navigation" class="mt-14 pt-6 border-t border-[hsl(var(--border))] space-y-6">
+      {(newerPost || olderPost) && (
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            {newerPost && (
+              <a href={`/blog/${newerPost.id}`} class="group block rounded-md py-1 transition-colors">
+                <span class="block text-[0.6875rem] font-mono text-[hsl(var(--muted-foreground))]">
+                  <span data-lang="zh">← 较新一篇</span>
+                  <span data-lang="en">← Newer</span>
+                </span>
+                <span class="mt-1 block text-sm font-medium text-[hsl(var(--foreground))] group-hover:underline underline-offset-4">
+                  <span data-lang="zh">{newerPost.data.title}</span>
+                  <span data-lang="en">{newerPost.data.titleEn ?? newerPost.data.title}</span>
+                </span>
+              </a>
+            )}
+          </div>
+          <div class="sm:text-right">
+            {olderPost && (
+              <a href={`/blog/${olderPost.id}`} class="group block rounded-md py-1 transition-colors">
+                <span class="block text-[0.6875rem] font-mono text-[hsl(var(--muted-foreground))]">
+                  <span data-lang="zh">较早一篇 →</span>
+                  <span data-lang="en">Older →</span>
+                </span>
+                <span class="mt-1 block text-sm font-medium text-[hsl(var(--foreground))] group-hover:underline underline-offset-4">
+                  <span data-lang="zh">{olderPost.data.title}</span>
+                  <span data-lang="en">{olderPost.data.titleEn ?? olderPost.data.title}</span>
+                </span>
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+      <div class="flex items-center justify-between text-xs font-mono text-[hsl(var(--muted-foreground))]">
+        <a href="/#posts" class="hover:text-[hsl(var(--foreground))] transition-colors">
+          <span data-lang="zh">← 返回写作</span>
+          <span data-lang="en">← Back to writing</span>
+        </a>
+        <a href="#" class="hover:text-[hsl(var(--foreground))] transition-colors">
+          <span data-lang="zh">↑ 回到顶部</span>
+          <span data-lang="en">↑ Top</span>
+        </a>
+      </div>
+    </nav>
   </main>
 </Layout>
 

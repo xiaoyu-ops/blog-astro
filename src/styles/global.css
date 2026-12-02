@@ -104,16 +104,26 @@
     transform: translateY(0);
     filter: blur(0);
   }
+  /* No blur: a blurred first screen reads as a broken page on slow devices. */
   .js .fade-up {
     opacity: 0;
-    transform: translateY(20px);
-    filter: blur(6px);
-    transition: opacity 0.5s ease-out, transform 0.5s ease-out, filter 0.5s ease-out;
+    transform: translateY(8px);
+    transition: opacity 0.3s ease-out, transform 0.3s ease-out;
   }
   .js .fade-up.fade-visible {
     opacity: 1;
     transform: translateY(0);
-    filter: blur(0);
+  }
+  /* Content already on screen at load is shown at once, without a transition. */
+  .js .fade-up.fade-instant {
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .js .fade-up {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
   }
   .fade-delay-1 { transition-delay: 0.05s; }
   .fade-delay-2 { transition-delay: 0.1s; }
@@ -210,6 +220,15 @@
   }
   .blog-content p:has(> img:only-child) + p:has(> em:only-child) > em {
     font-style: normal;
+  }
+  .blog-content table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .blog-content th {
+    white-space: nowrap;
   }
 
   .project-content {
