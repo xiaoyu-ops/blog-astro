@@ -24,6 +24,7 @@ const imageUrl = new URL(Astro.props.image ?? "/avatar.jpg", site).toString();
     <script is:inline src="/scripts/site-init.js"></script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noai, noimageai" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
     <meta property="og:site_name" content="Zhuoyang Wu" />

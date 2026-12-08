@@ -7,6 +7,32 @@ const GLOBAL_RATE_LIMIT = 300;
 const VISITOR_CAP = 512;
 const VIEWS_BASELINE_TOTAL = 84;
 const ALLOWED_ORIGIN = "https://blog.xiaoyu666.cyou";
+const PREFLIGHT_MAX_AGE_SECONDS = 600;
+const BOT_USER_AGENT_RE =
+  /bot|crawler|crawl|spider|slurp|headless|playwright|puppeteer|selenium|phantomjs|lighthouse|pagespeed|curl\/|wget\/|python|httpx|aiohttp|axios|node-fetch|undici|go-http-client|java\/|scrapy|gptbot|oai-searchbot|chatgpt|claudebot|claude-web|anthropic|perplexity|ccbot|bytespider|google-extended|meta-external|facebookexternalhit|twitterbot|linkedinbot|slackbot|discordbot|telegrambot|whatsapp|amazonbot|applebot|bingbot|bingpreview|googlebot|googleother|yandex|baiduspider|duckduckbot|sogou|semrush|ahrefs|mj12bot|dotbot|petalbot|diffbot|cohere-ai|youbot|ai2bot|timpibot|imagesiftbot|duckassistbot/i;
+
+const corsHeaders = (extra: HeadersInit = {}): HeadersInit => ({
+  "access-control-allow-origin": ALLOWED_ORIGIN,
+  vary: "Origin",
+  ...extra,
+});
+
+const detectAutomatedClient = (request: Request): string | null => {
+  const ua = request.headers.get("user-agent")?.trim() ?? "";
+  if (!ua) return "missing_user_agent";
+  if (BOT_USER_AGENT_RE.test(ua)) return "bot_user_agent";
+  const cf = (request as Request & { cf?: { botManagement?: { verifiedBot?: boolean } } }).cf;
+  if (cf?.botManagement?.verifiedBot) return "cf_verified_bot";
+  return null;
+};
+
+const isAllowedReferer = (referer: string) => {
+  try {
+    return new URL(referer).origin === ALLOWED_ORIGIN;
+  } catch {
+    return false;
+  }
+};
 
 const json = (value: unknown, status = 200, headers: HeadersInit = {}) =>
   new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
@@ -65,10 +91,21 @@ export const handleRequest = async (request: Request, env: WorkerEnv, now = new 
   const url = new URL(request.url);
   if (url.pathname === "/api/lab2/status") return errorResponse(410, "monitoring_retired");
   if (url.pathname !== "/api/views/track") return errorResponse(404, "not_found");
-  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { "access-control-allow-origin": ALLOWED_ORIGIN, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "Content-Type", "access-control-max-age": "86400", vary: "Origin" } });
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders({ "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "Content-Type", "access-control-max-age": String(PREFLIGHT_MAX_AGE_SECONDS) }) });
   if (request.method !== "POST") return errorResponse(405, "method_not_allowed");
   const origin = request.headers.get("origin");
-  if (origin && origin !== ALLOWED_ORIGIN) return errorResponse(403, "origin_not_allowed");
+  if (origin !== ALLOWED_ORIGIN) return errorResponse(403, "origin_not_allowed");
+  const referer = request.headers.get("referer");
+  if (referer && !isAllowedReferer(referer)) return errorResponse(403, "referer_not_allowed");
+  const secFetchSite = request.headers.get("sec-fetch-site");
+  if (secFetchSite && secFetchSite !== "cross-site" && secFetchSite !== "same-site") return errorResponse(403, "fetch_metadata_rejected");
+  const secFetchMode = request.headers.get("sec-fetch-mode");
+  if (secFetchMode && secFetchMode !== "cors") return errorResponse(403, "fetch_metadata_rejected");
+  const botReason = detectAutomatedClient(request);
+  if (botReason) {
+    console.log(JSON.stringify({ event: "view_filtered", reason: botReason, ua: (request.headers.get("user-agent") ?? "").slice(0, 120) }));
+    return new Response(null, { status: 204, headers: corsHeaders({ "cache-control": "no-store" }) });
+  }
   const upstream = await handleViewPost(request, env, now);
   // Durable Object responses may have immutable headers in production.
   const response = new Response(upstream.body, upstream);

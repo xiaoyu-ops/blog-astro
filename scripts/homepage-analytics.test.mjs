@@ -4,11 +4,13 @@ import test from "node:test";
 
 const homepagePath = new URL("../src/pages/index.astro", import.meta.url);
 const analyticsPath = new URL("../public/scripts/analytics.js", import.meta.url);
+const robotsPath = new URL("../public/robots.txt", import.meta.url);
 
 test("keeps homepage visit counters wired to the first-party analytics worker", async () => {
-  const [homepage, analytics] = await Promise.all([
+  const [homepage, analytics, robots] = await Promise.all([
     readFile(homepagePath, "utf8"),
     readFile(analyticsPath, "utf8"),
+    readFile(robotsPath, "utf8"),
   ]);
 
   assert.match(homepage, /id="view-total"/);
@@ -19,4 +21,8 @@ test("keeps homepage visit counters wired to the first-party analytics worker", 
     /lab2-public-status\.wuzhuoyang252\.workers\.dev\/api\/views\/track/,
   );
   assert.match(analytics, /JSON\.stringify\(\{ path: location\.pathname \}\)/);
+  assert.match(analytics, /navigator\.webdriver/);
+  assert.match(robots, /User-agent: GPTBot[\s\S]*Disallow: \//);
+  assert.match(robots, /User-agent: ClaudeBot[\s\S]*Disallow: \//);
+  assert.match(robots, /User-agent: \*[\s\S]*Allow: \//);
 });

@@ -22,9 +22,24 @@ const createEnvironment = () => {
   return { env, guard, storage };
 };
 
-const viewRequest = (ip: string, body = JSON.stringify({ path: "/" })) => new Request(
+const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+const viewRequest = (ip: string, body = JSON.stringify({ path: "/" }), extraHeaders: Record<string, string> = {}) => new Request(
   "https://example.com/api/views/track",
-  { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": ip, origin: "https://blog.xiaoyu666.cyou" }, body },
+  {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "cf-connecting-ip": ip,
+      origin: "https://blog.xiaoyu666.cyou",
+      referer: "https://blog.xiaoyu666.cyou/",
+      "user-agent": BROWSER_UA,
+      "sec-fetch-site": "cross-site",
+      "sec-fetch-mode": "cors",
+      ...extraHeaders,
+    },
+    body,
+  },
 );
 
 test("retired monitoring endpoint returns 410", async () => {
@@ -57,16 +72,49 @@ test("cancels a multi-chunk body at the byte limit", async () => {
     pull(controller) { controller.enqueue(new Uint8Array(700)); controller.enqueue(new Uint8Array(700)); },
     cancel() { cancelled = true; },
   });
-  const request = new Request("https://example.com/api/views/track", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.15", origin: "https://blog.xiaoyu666.cyou" }, body: stream, duplex: "half" } as RequestInit);
+  const request = new Request("https://example.com/api/views/track", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.15", origin: "https://blog.xiaoyu666.cyou", "user-agent": BROWSER_UA }, body: stream, duplex: "half" } as RequestInit);
   assert.equal((await handleRequest(request, env)).status, 413);
   assert.equal(cancelled, true);
 });
 
-test("rejects non production origins", async () => {
+test("rejects missing or non-production origins, bad referers, and invalid fetch metadata", async () => {
   const { env } = createEnvironment();
-  const request = viewRequest("203.0.113.12");
-  request.headers.set("origin", "https://evil.example");
-  assert.equal((await handleRequest(request, env)).status, 403);
+  const wrongOrigin = viewRequest("203.0.113.12");
+  wrongOrigin.headers.set("origin", "https://evil.example");
+  assert.equal((await handleRequest(wrongOrigin, env)).status, 403);
+
+  const missingOrigin = viewRequest("203.0.113.12");
+  missingOrigin.headers.delete("origin");
+  assert.equal((await handleRequest(missingOrigin, env)).status, 403);
+
+  const badReferer = viewRequest("203.0.113.12", JSON.stringify({ path: "/" }), { referer: "https://evil.example/" });
+  assert.equal((await handleRequest(badReferer, env)).status, 403);
+
+  const badFetchMode = viewRequest("203.0.113.12", JSON.stringify({ path: "/" }), { "sec-fetch-mode": "navigate" });
+  assert.equal((await handleRequest(badFetchMode, env)).status, 403);
+});
+
+test("silently drops AI crawlers, bots, headless browsers, and missing user agents without touching storage", async () => {
+  const { env, storage } = createEnvironment();
+  const botAgents = [
+    "",
+    "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.2; +https://openai.com/gptbot",
+    "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ClaudeBot/1.0; +claudebot@anthropic.com",
+    "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36",
+    "curl/8.7.1",
+  ];
+  for (const [idx, ua] of botAgents.entries()) {
+    const req = viewRequest(`203.0.113.${50 + idx}`);
+    if (ua) req.headers.set("user-agent", ua);
+    else req.headers.delete("user-agent");
+    const res = await handleRequest(req, env);
+    assert.equal(res.status, 204);
+  }
+  const verifiedBotReq = viewRequest("203.0.113.70");
+  Object.defineProperty(verifiedBotReq, "cf", { value: { botManagement: { verifiedBot: true } } });
+  assert.equal((await handleRequest(verifiedBotReq, env)).status, 204);
+  assert.equal(await storage.get("views"), undefined);
 });
 
 test("answers the CORS preflight and fails closed without identity inputs", async () => {
