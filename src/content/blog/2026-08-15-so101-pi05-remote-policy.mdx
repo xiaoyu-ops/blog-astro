@@ -59,7 +59,7 @@ RTC 会在生成新块时参考旧块还没执行完的动作。推理等待期�
 
 后文的“冻结 RTC”是保留的实验配置名称：服务端使用 RTC，客户端采用 `latest_only`，不做新旧目标平均；“加权 RTC”则在服务端 RTC 之外，又加了 `weighted_average`。不能把加权平均本身当成 RTC。两个分别合理的动作，平均后也未必适合当前接触阶段，例如接近物体和闭合夹爪对时机的要求就不同。
 
-面试时，我会这样概括：**RTC 让机器人执行旧动作块的同时生成下一块，并把等待期间已经确定要执行的动作作为生成约束，使新预测能接上正在发生的运动。它缓解推理延迟和块间不连续，但不会让模型本身算得更快，也不保证抓取成功。** 下面的实验仍需要分别检查执行频率、交接跳变和任务是否完成。
+一句话概括：**RTC 让机器人执行旧动作块的同时生成下一块，并把等待期间已经确定要执行的动作作为生成约束，使新预测能接上正在发生的运动。它缓解推理延迟和块间不连续，但不会让模型本身算得更快，也不保证抓取成功。** 下面的实验仍需要分别检查执行频率、交接跳变和任务是否完成。
 
 ## 先把数据扩到 50 条
 
@@ -233,7 +233,7 @@ Weighted RTC blended old and new chunks to avoid an abrupt replacement. In this 
 
 完整往返从 Mac 准备图像字节开始，到解析完返回动作结束，包含上传、服务器处理和回传；不含提前读取和缩放图片、实际拍照、模型加载及电机执行。模型计时用 CUDA 同步确认计算完成。模型首次加载约 178 秒，加载后首次推理约 3.54 秒，单独记录，未混入表中。
 
-这次用了原服务端的推理处理流程，但传输接口是 SSH 字节流，不是机器人端原有的 gRPC，因此不能把结果直接当作 Home Linux 链路的复测。它说明当前路径上的完整等待约为半秒，模型计算占主要部分；约 30 ms 的短消息网络往返不能代替真实图像请求的总时间。由于没有同期旧线路对照，本次也不能量化阿里云优化前后总等待缩短了多少，更不能据此确认历史抓取失败的主因。
+这次用了原服务端的推理处理流程，但传输接口是 SSH 字节流，不是机器人端原有的 gRPC，因此不能把结果直接当作 Home Linux 链路的复测。它说明当前路径上的完整等待约为半秒，模型计算占主要部分；约 30 ms 的短消息网络往返不能代替真实图像请求的总时间。因为没有同期的旧线路对照，这里只记录当前线路的实测延迟，暂时没法直接归因到历史抓取失败上。
 
 ## 分开检查等待、目标跳变和抓取失败
 
@@ -261,7 +261,7 @@ Using the original 30K checkpoint, eight denoising steps and one recorded observ
 
 End-to-end timing starts before image-byte serialization on the Mac and ends after parsing the returned actions. It includes upload, server processing and return, but excludes prior image loading/resizing, camera capture, model loading and motor execution. Model timing uses CUDA synchronization. Initial model loading took about 178 seconds; the first inference after loading took about 3.54 seconds. Both were recorded separately.
 
-The test reused the original server processing path through an SSH byte-stream adapter, not the robot's original gRPC transport. It therefore does not retest the Home Linux connection. On this measured route, the complete wait was roughly half a second and model computation accounted for most of it. A roughly 30 ms short-message round trip is not the image-request latency. Without a contemporaneous old-route comparison, this test cannot quantify the improvement from Aliyun or establish the cause of historical grasp failures.
+The test reused the original server processing path through an SSH byte-stream adapter, not the robot's original gRPC transport. It therefore does not retest the Home Linux connection. On this measured route, the complete wait was roughly half a second and model computation accounted for most of it. A roughly 30 ms short-message round trip is not the image-request latency. Without a side-by-side baseline on the old route, these numbers serve as a snapshot of the current link rather than a root-cause verdict on earlier grasp failures.
 
 ## Separating waiting, target jumps and grasp failures
 
