@@ -4,12 +4,14 @@
     !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const spotlight = document.querySelector("[data-cursor-spotlight]");
+  const dot = document.querySelector("[data-cursor-dot]");
   const crosshair = document.querySelector("[data-cursor-crosshair]");
   const coordsEl = document.querySelector("[data-cursor-coords]");
 
   if (
     !supportsFinePointer ||
     !(spotlight instanceof SVGElement) ||
+    !(dot instanceof HTMLElement) ||
     !(crosshair instanceof HTMLElement) ||
     !(coordsEl instanceof HTMLElement)
   ) {
@@ -31,10 +33,17 @@
     const explicit = target.closest("[data-cursor-zone]")?.getAttribute("data-cursor-zone");
     if (explicit) return explicit;
 
-    if (target.closest("[data-hero-sticker]")) return "sticker";
-    if (target.closest("a, button, summary, [role='tab'], [role='button']")) return "interactive";
-    if (target.closest(".prose, .project-content, pre, code, input, textarea, .select-text")) {
-      return "text";
+    // Yield to native cursors in reading prose, selectable text, inputs, and the peelable sticker.
+    if (
+      target.closest(
+        "[data-hero-sticker], .prose, .project-content, pre, code, input, textarea, .select-text",
+      )
+    ) {
+      return "native";
+    }
+
+    if (target.closest("a, button, summary, [role='tab'], [role='button']")) {
+      return "interactive";
     }
 
     return "default";
@@ -43,6 +52,7 @@
   const setState = (nextState) => {
     if (nextState === currentState) return;
     currentState = nextState;
+    dot.dataset.state = nextState;
     crosshair.dataset.state = nextState;
   };
 
@@ -57,8 +67,8 @@
       currentX = targetX;
       currentY = targetY;
     } else {
-      currentX += dx * 0.2;
-      currentY += dy * 0.2;
+      currentX += dx * 0.24;
+      currentY += dy * 0.24;
       rafId = window.requestAnimationFrame(render);
     }
 
@@ -73,7 +83,8 @@
 
   const hidePointer = () => {
     active = false;
-    html.classList.remove("has-pointer-active");
+    html.classList.remove("has-pointer-active", "has-custom-cursor");
+    dot.classList.remove("is-pressed");
     crosshair.classList.remove("is-pressed");
     setState("default");
     if (rafId !== null) {
@@ -95,8 +106,11 @@
       currentX = targetX;
       currentY = targetY;
       active = true;
-      html.classList.add("has-pointer-active");
+      html.classList.add("has-pointer-active", "has-custom-cursor");
     }
+
+    // Center dot tracks the real pointer at 0 latency so clicking never feels floaty.
+    dot.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
 
     spotlight.style.setProperty("--cursor-x", `${targetX}px`);
     spotlight.style.setProperty("--cursor-y", `${targetY}px`);
@@ -120,13 +134,16 @@
   window.addEventListener(
     "pointerdown",
     () => {
-      if (active) crosshair.classList.add("is-pressed");
+      if (!active) return;
+      dot.classList.add("is-pressed");
+      crosshair.classList.add("is-pressed");
     },
     { passive: true },
   );
   window.addEventListener(
     "pointerup",
     () => {
+      dot.classList.remove("is-pressed");
       crosshair.classList.remove("is-pressed");
     },
     { passive: true },
@@ -134,6 +151,7 @@
   window.addEventListener(
     "pointercancel",
     () => {
+      dot.classList.remove("is-pressed");
       crosshair.classList.remove("is-pressed");
     },
     { passive: true },
