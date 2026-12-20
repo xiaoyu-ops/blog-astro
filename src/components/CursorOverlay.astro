@@ -1,0 +1,175 @@
+<!-- Desktop pointer enhancements: aligned grid spotlight + subtle crosshair with live coordinates.
+     Native system cursor is always preserved so clicking, text selection, and sticker peeling stay 0-latency. -->
+<svg
+  aria-hidden="true"
+  class="grid-pattern-spotlight"
+  data-cursor-spotlight
+>
+  <defs>
+    <pattern id="grid-spotlight" width="25" height="25" patternUnits="userSpaceOnUse" x="-1" y="-1">
+      <path d="M.5 25V.5H25" fill="none" stroke-dasharray="4 2" />
+    </pattern>
+  </defs>
+  <rect width="100%" height="100%" stroke-width="0" fill="url(#grid-spotlight)" />
+</svg>
+
+<div class="cursor-crosshair" data-cursor-crosshair data-state="default" aria-hidden="true">
+  <span class="cursor-corner cursor-corner-tl"></span>
+  <span class="cursor-corner cursor-corner-tr"></span>
+  <span class="cursor-corner cursor-corner-bl"></span>
+  <span class="cursor-corner cursor-corner-br"></span>
+  <span class="cursor-coords" data-cursor-coords>x:000 y:000</span>
+</div>
+
+<style>
+  .grid-pattern-spotlight {
+    position: fixed;
+    inset: 0;
+    z-index: -9;
+    width: 100%;
+    height: 100%;
+    display: none;
+    pointer-events: none;
+    stroke: hsl(var(--foreground) / 0.32);
+    stroke-width: 1.1;
+    opacity: 0;
+    transition: opacity 220ms ease;
+    -webkit-mask-image: radial-gradient(
+      165px circle at var(--cursor-x, -300px) var(--cursor-y, -300px),
+      rgba(0, 0, 0, 0.95),
+      transparent 78%
+    );
+    mask-image: radial-gradient(
+      165px circle at var(--cursor-x, -300px) var(--cursor-y, -300px),
+      rgba(0, 0, 0, 0.95),
+      transparent 78%
+    );
+  }
+
+  .cursor-crosshair {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 60;
+    display: none;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform, opacity;
+    transition:
+      width 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      margin 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 180ms ease;
+  }
+
+  .cursor-corner {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    border-color: hsl(var(--foreground) / 0.56);
+    transition: border-color 180ms ease;
+  }
+
+  .cursor-corner-tl {
+    top: 0;
+    left: 0;
+    border-top: 1.5px solid;
+    border-left: 1.5px solid;
+  }
+
+  .cursor-corner-tr {
+    top: 0;
+    right: 0;
+    border-top: 1.5px solid;
+    border-right: 1.5px solid;
+  }
+
+  .cursor-corner-bl {
+    bottom: 0;
+    left: 0;
+    border-bottom: 1.5px solid;
+    border-left: 1.5px solid;
+  }
+
+  .cursor-corner-br {
+    bottom: 0;
+    right: 0;
+    border-bottom: 1.5px solid;
+    border-right: 1.5px solid;
+  }
+
+  .cursor-coords {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: calc(100% + 6px);
+    color: hsl(var(--muted-foreground) / 0.76);
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+    transition: opacity 160ms ease;
+  }
+
+  .cursor-crosshair[data-state="interactive"] {
+    width: 32px;
+    height: 32px;
+    margin: -16px 0 0 -16px;
+  }
+
+  .cursor-crosshair[data-state="interactive"] .cursor-corner {
+    border-color: hsl(var(--foreground) / 0.85);
+  }
+
+  .cursor-crosshair[data-state="sticker"] {
+    width: 36px;
+    height: 36px;
+    margin: -18px 0 0 -18px;
+  }
+
+  .cursor-crosshair[data-state="sticker"] .cursor-corner {
+    border-color: hsl(var(--foreground) / 0.9);
+  }
+
+  .cursor-crosshair[data-state="text"] {
+    opacity: 0.14 !important;
+  }
+
+  .cursor-crosshair[data-state="text"] .cursor-coords {
+    opacity: 0;
+  }
+
+  .cursor-crosshair.is-pressed {
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+  }
+
+  .cursor-crosshair.is-pressed .cursor-corner {
+    border-color: hsl(var(--foreground) / 0.92);
+  }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .grid-pattern-spotlight,
+    .cursor-crosshair {
+      display: block;
+    }
+
+    :global(html.has-pointer-active) .grid-pattern-spotlight,
+    :global(html.has-pointer-active) .cursor-crosshair {
+      opacity: 1;
+    }
+  }
+
+  @media print {
+    .grid-pattern-spotlight,
+    .cursor-crosshair {
+      display: none !important;
+    }
+  }
+</style>
+
+<script is:inline defer src="/scripts/cursor-overlay.js"></script>

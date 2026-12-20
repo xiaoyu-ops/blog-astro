@@ -1,0 +1,143 @@
+<div
+  class="home-intro-curtain"
+  data-home-intro-curtain
+  role="presentation"
+  aria-hidden="true"
+>
+  <div class="home-intro-inner">
+    <p class="home-intro-title">ZHUOYANG WU</p>
+    <p class="home-intro-subtitle">
+      <span data-lang="zh">做一点有意义的工作</span>
+      <span data-lang="en">Do work that matters</span>
+    </p>
+    <span class="home-intro-skip">
+      <span data-lang="zh">点击任意处跳过</span>
+      <span data-lang="en">click to skip</span>
+    </span>
+  </div>
+</div>
+
+<style>
+  .home-intro-curtain {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    background-color: hsl(var(--background));
+    border-bottom: 1px solid hsl(var(--border));
+    cursor: pointer;
+    will-change: transform, opacity;
+  }
+
+  :global(html[data-home-intro="pending"]) .home-intro-curtain {
+    display: flex;
+    animation: home-intro-lift 0.96s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+  }
+
+  :global(html[data-home-intro="skipping"]) .home-intro-curtain {
+    display: flex;
+    pointer-events: none;
+    animation: home-intro-skip-lift 0.24s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  .home-intro-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    text-align: center;
+  }
+
+  .home-intro-title {
+    margin: 0;
+    color: hsl(var(--foreground));
+    font-family: var(--font-mono);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    animation: home-intro-text 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .home-intro-subtitle {
+    margin: 0;
+    color: hsl(var(--muted-foreground));
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    animation: home-intro-text 0.44s cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+  }
+
+  .home-intro-skip {
+    margin-top: 0.75rem;
+    color: hsl(var(--muted-foreground) / 0.52);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+    animation: home-intro-fade 0.4s ease 140ms both;
+  }
+
+  @keyframes home-intro-text {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+      letter-spacing: 0.18em;
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes home-intro-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes home-intro-lift {
+    0%,
+    55% {
+      transform: translateY(0);
+      opacity: 1;
+      visibility: visible;
+    }
+    99% {
+      transform: translateY(-102%);
+      opacity: 0.98;
+      visibility: visible;
+    }
+    100% {
+      transform: translateY(-102%);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+  }
+
+  @keyframes home-intro-skip-lift {
+    from {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    to {
+      transform: translateY(-102%);
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce), print {
+    .home-intro-curtain {
+      display: none !important;
+      animation: none !important;
+    }
+  }
+</style>
+
+<script is:inline defer src="/scripts/home-intro.js"></script>
